@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Appointment Booking System</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <div class="nav">
+            <h2>Admin Dashboard</h2>
+            <div>
+                <button onclick="logout()" class="btn-danger">Logout</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Manage Slots</h3>
+            <div id="admin-alert" class="alert"></div>
+            <form id="create-slot-form" style="flex-direction: row; align-items: center; margin-bottom: 1rem;">
+                <input type="datetime-local" id="startTime" required>
+                <input type="datetime-local" id="endTime" required>
+                <button type="submit" class="btn-success">Create Slot</button>
+            </form>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Start Time</th>
+                        <th>End Time</th>
+                        <th>Available</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-slots-body"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3>All Appointments</h3>
+            <div style="margin-bottom: 1rem;">
+                <label>Filter by Date: </label>
+                <input type="date" id="filter-date" onchange="loadAdminAppointments()">
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>User</th>
+                        <th>Start Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-appointments-body"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3>Manage Users</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-users-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        checkAuth('ADMIN');
+
+        async function loadAdminSlots() {
+            try {
+                const res = await apiCall('/slots?page=0&size=100', 'GET');
+                const tbody = document.getElementById('admin-slots-body');
+                tbody.innerHTML = '';
+                (res.content || []).forEach(slot => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${slot.id}</td>
+                        <td>${new Date(slot.startTime).toLocaleString()}</td>
+                        <td>${new Date(slot.endTime).toLocaleString()}</td>
+                        <td>${slot.available ? 'Yes' : 'No'}</td>
+                        <td>
+                            <button onclick="deleteSlot(${slot.id})" class="btn-danger" ${!slot.available ? 'disabled' : ''}>Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadAdminAppointments() {
+            try {
+                const date = document.getElementById('filter-date').value;
+                const url = date ? `/admin/appointments?date=${date}&size=100` : '/admin/appointments?size=100';
+                const res = await apiCall(url, 'GET');
+                const tbody = document.getElementById('admin-appointments-body');
+                tbody.innerHTML = '';
+                (res.content || []).forEach(app => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${app.appointmentId}</td>
+                        <td>${app.userName}</td>
+                        <td>${new Date(app.slotStartTime).toLocaleString()}</td>
+                        <td>${app.status}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function loadAdminUsers() {
+            try {
+                const res = await apiCall('/admin/users?size=100', 'GET');
+                const tbody = document.getElementById('admin-users-body');
+                tbody.innerHTML = '';
+                (res.content || []).forEach(user => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${user.id}</td>
+                        <td>${user.name}</td>
+                        <td>${user.email}</td>
+                        <td>${user.active ? 'Active' : 'Inactive'}</td>
+                        <td>
+                            ${user.active ? `<button onclick="deleteUser(${user.id})" class="btn-danger">Deactivate</button>` : ''}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        document.getElementById('create-slot-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            try {
+                await apiCall('/admin/slots', 'POST', { startTime, endTime });
+                showAlert('admin-alert', 'Slot created successfully', true);
+                loadAdminSlots();
+            } catch (err) {
+                showAlert('admin-alert', err.message);
+            }
+        });
+
+        async function deleteSlot(id) {
+            try {
+                await apiCall(`/admin/slots/${id}`, 'DELETE');
+                showAlert('admin-alert', 'Slot deleted', true);
+                loadAdminSlots();
+            } catch (err) {
+                showAlert('admin-alert', err.message);
+            }
+        }
+
+        async function deleteUser(id) {
+            try {
+                await apiCall(`/admin/users/${id}`, 'DELETE');
+                showAlert('admin-alert', 'User deactivated', true);
+                loadAdminUsers();
+            } catch (err) {
+                showAlert('admin-alert', err.message);
+            }
+        }
+
+        loadAdminSlots();
+        loadAdminAppointments();
+        loadAdminUsers();
+    </script>
+</body>
+</html>
